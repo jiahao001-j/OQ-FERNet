@@ -1,1 +1,166 @@
+experiment:
+  name: oq_fernet_rafdb
+  dataset: RAF-DB
+  task: classification
+  output_dir: outputs/rafdb
 
+dataset:
+  root: data/RAF-DB
+  train_dir: data/RAF-DB/train
+  test_dir: data/RAF-DB/test
+
+  num_classes: 7
+
+  class_names:
+    - neutral
+    - happiness
+    - sadness
+    - surprise
+    - fear
+    - disgust
+    - anger
+
+  image_size: 224
+
+  use_official_split: true
+  face_alignment: true
+  alignment_type: five_landmark_similarity
+
+  normalization:
+    enabled: true
+    mode: dataset_statistics
+
+augmentation:
+  train:
+    random_horizontal_flip:
+      enabled: true
+      probability: 0.5
+
+    random_crop:
+      enabled: true
+      size: 224
+
+    color_jitter:
+      enabled: true
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.1
+
+    random_erasing:
+      enabled: true
+      probability: 0.25
+
+  test:
+    resize:
+      enabled: true
+      size: 224
+
+model:
+  name: OQ-FERNet
+
+  backbone:
+    name: MobileNetV4-Conv-S
+    pretrained: true
+
+  regional_reweighting:
+    enabled: true
+
+    num_regions: 3
+
+    regions:
+      - upper
+      - middle
+      - lower
+
+    pooling: global_average_pooling
+
+    attention:
+      type: eca
+      kernel_size: 3
+      activation: sigmoid
+
+  prediction_head:
+    dropout: 0.3
+
+    classification:
+      enabled: true
+      num_classes: 7
+
+    regression:
+      enabled: false
+
+  temporal_branch:
+    enabled: false
+
+training:
+  epochs: 100
+  batch_size: 64
+  num_workers: 8
+
+  optimizer:
+    name: AdamW
+    learning_rate: 0.0001
+    weight_decay: 0.0001
+
+  scheduler:
+    name: cosine
+    min_learning_rate: 0.000001
+
+  loss:
+    classification:
+      name: cross_entropy
+      weight: 1.0
+
+    regression:
+      enabled: false
+
+  mixed_precision: true
+
+evaluation:
+  batch_size: 64
+
+  metrics:
+    - accuracy
+    - macro_precision
+    - macro_recall
+    - macro_f1
+
+  multi_seed:
+    enabled: true
+    seeds:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+
+  report_mean_std: true
+
+occlusion_test:
+  enabled: true
+
+  types:
+    - eye
+    - mouth
+    - random
+
+  include_clean_images: true
+
+efficiency:
+  enabled: true
+  batch_size: 1
+
+  warmup_iterations: 50
+  test_iterations: 500
+
+  measure:
+    - parameters
+    - flops
+    - model_size
+    - inference_time
+    - fps
+
+runtime:
+  device: cuda
+  cudnn_benchmark: true

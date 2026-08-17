@@ -1,0 +1,199 @@
+experiment:
+  name: oq_fernet_affectnet7
+  dataset: AffectNet-7
+  task: multitask
+  output_dir: outputs/affectnet7
+
+dataset:
+  root: data/AffectNet
+  train_dir: data/AffectNet/train
+  val_dir: data/AffectNet/validation
+
+  manually_annotated_only: true
+
+  num_classes: 7
+
+  class_names:
+    - neutral
+    - happiness
+    - sadness
+    - surprise
+    - fear
+    - disgust
+    - anger
+
+  excluded_classes:
+    - contempt
+
+  image_size: 224
+
+  face_alignment: true
+  alignment_type: five_landmark_similarity
+
+  normalization:
+    enabled: true
+    mode: dataset_statistics
+
+  intensity_target:
+    enabled: true
+    source: arousal
+
+    original_range:
+      min: -1.0
+      max: 1.0
+
+    normalized_range:
+      min: 0.0
+      max: 1.0
+
+    normalization:
+      type: linear
+      formula: "(arousal + 1.0) / 2.0"
+
+augmentation:
+  train:
+    random_horizontal_flip:
+      enabled: true
+      probability: 0.5
+
+    random_crop:
+      enabled: true
+      size: 224
+
+    color_jitter:
+      enabled: true
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.1
+
+    random_erasing:
+      enabled: true
+      probability: 0.25
+
+  validation:
+    resize:
+      enabled: true
+      size: 224
+
+model:
+  name: OQ-FERNet
+
+  backbone:
+    name: MobileNetV4-Conv-S
+    pretrained: true
+
+  regional_reweighting:
+    enabled: true
+
+    num_regions: 3
+
+    regions:
+      - upper
+      - middle
+      - lower
+
+    pooling: global_average_pooling
+
+    attention:
+      type: eca
+      kernel_size: 3
+      activation: sigmoid
+
+  prediction_head:
+    dropout: 0.3
+
+    classification:
+      enabled: true
+      num_classes: 7
+
+    regression:
+      enabled: true
+      output_dim: 1
+
+  temporal_branch:
+    enabled: false
+
+training:
+  epochs: 100
+  batch_size: 64
+  num_workers: 8
+
+  optimizer:
+    name: AdamW
+    learning_rate: 0.0001
+    weight_decay: 0.0001
+
+  scheduler:
+    name: cosine
+    min_learning_rate: 0.000001
+
+  loss:
+    classification:
+      name: cross_entropy
+      weight: 1.0
+
+    regression:
+      enabled: true
+      name: mse
+      weight: 0.5
+
+    total:
+      formula: "classification + lambda_regression * regression"
+      lambda_regression: 0.5
+
+  mixed_precision: true
+
+evaluation:
+  batch_size: 64
+
+  classification_metrics:
+    - accuracy
+    - macro_precision
+    - macro_recall
+    - macro_f1
+
+  regression_metrics:
+    - mae
+    - mse
+    - rmse
+
+  multi_seed:
+    enabled: true
+    seeds:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+
+  report_mean_std: true
+
+sensitivity:
+  enabled: true
+
+  lambda_regression:
+    values:
+      - 0.1
+      - 0.3
+      - 0.5
+      - 0.7
+      - 1.0
+
+efficiency:
+  enabled: true
+  batch_size: 1
+
+  warmup_iterations: 50
+  test_iterations: 500
+
+  measure:
+    - parameters
+    - flops
+    - model_size
+    - inference_time
+    - fps
+
+runtime:
+  device: cuda
+  cudnn_benchmark: true
